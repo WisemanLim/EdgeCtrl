@@ -1,0 +1,21 @@
+services:
+  # PublicNest 서비스 (서버) - NestJS
+  publicnest:
+    build:
+      context: ./PublicNest
+      dockerfile: Dockerfile
+    container_name: publicnest
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+    networks:
+      - edgectrl_network
+    restart: unless-stopped
+
+networks:
+  edgectrl_network:
+    name: edgectrl_network
+    external: true
+

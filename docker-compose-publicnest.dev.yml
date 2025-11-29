@@ -1,0 +1,26 @@
+services:
+  # PublicNest 서비스 (서버) - 개발 환경
+  publicnest:
+    build:
+      context: ./PublicNest
+      dockerfile: Dockerfile
+    container_name: publicnest_dev
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=development
+      - PORT=3002
+    networks:
+      - edgectrl_network
+    volumes:
+      - ./PublicNest:/app
+      - /app/node_modules
+      - /app/dist
+    command: npm run start:dev
+    restart: unless-stopped
+
+networks:
+  edgectrl_network:
+    name: edgectrl_network
+    external: true
+

@@ -1,0 +1,24 @@
+services:
+  # PublicNode 서비스 (서버) - 개발 환경
+  publicnode:
+    build:
+      context: ./PublicNode
+      dockerfile: Dockerfile
+    container_name: publicnode_dev
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - PORT=3001
+    networks:
+      - edgectrl_network
+    volumes:
+      - ./PublicNode:/app
+      - /app/node_modules
+    restart: unless-stopped
+
+networks:
+  edgectrl_network:
+    name: edgectrl_network
+    external: true
+

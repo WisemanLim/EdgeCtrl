@@ -1,0 +1,17 @@
+{
+  "name": "edgenode",
+  "version": "1.0.0",
+  "description": "EdgeNode Client for EdgeCtrl",
+  "main": "edge_node.js",
+  "scripts": {
+    "start": "node edge_node.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}
+

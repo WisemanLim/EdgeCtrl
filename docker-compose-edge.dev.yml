@@ -1,0 +1,25 @@
+services:
+  # EdgeNode 서비스 (클라이언트) - 개발 환경
+  edgenode:
+    build:
+      context: ./EdgeNode
+      dockerfile: Dockerfile
+    container_name: edgenode_dev
+    environment:
+      - NODE_ENV=development
+      - EDGE_NODE_ID=${EDGE_NODE_ID:-node1}
+      # PublicNode가 같은 네트워크의 컨테이너로 실행 중일 때는 서비스 이름 사용
+      # PublicNode가 호스트에서 실행 중일 때는 host.docker.internal 사용
+      - PUBLIC_NODE_URL=${PUBLIC_NODE_URL:-http://publicnode:3001}
+    volumes:
+      - ./EdgeNode:/app
+      - /app/node_modules
+    networks:
+      - edgectrl_network
+    restart: unless-stopped
+
+networks:
+  edgectrl_network:
+    external: true
+    name: edgectrl_network
+
