@@ -10,6 +10,8 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3002
+      - EDGECTRL_API_TOKEN=${EDGECTRL_API_TOKEN:?EDGECTRL_API_TOKEN is required}
+      - EDGECTRL_NODE_TOKEN=${EDGECTRL_NODE_TOKEN:?EDGECTRL_NODE_TOKEN is required}
     networks:
       - edgectrl_network
     restart: unless-stopped

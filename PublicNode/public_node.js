@@ -2,8 +2,14 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
+const { requireToken, requireApiToken, requireNodeToken } = require('./auth');
 const app = express();
 
+const apiToken = requireToken('EDGECTRL_API_TOKEN');
+const nodeToken = requireToken('EDGECTRL_NODE_TOKEN');
+
+// 상태 조회에도 명령 히스토리가 포함되므로 함께 보호한다
+app.use(['/api', '/status'], requireApiToken(apiToken));
 app.use(express.json());
 
 const server = http.createServer(app);
@@ -17,6 +23,9 @@ const io = new Server(server, {
   transports: ['websocket', 'polling'],
   allowEIO3: true
 });
+
+// EdgeNode 인증 (토큰이 없으면 연결 자체를 거부)
+io.use(requireNodeToken(nodeToken));
 
 // EdgeNode 관리 맵 (edgeNodeID -> socket)
 const edgeNodeMap = new Map();

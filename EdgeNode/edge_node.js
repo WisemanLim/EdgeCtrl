@@ -1,11 +1,16 @@
 // EdgeNode - Client 프로그램
 const io = require('socket.io-client');
-const { exec } = require('child_process');
-const os = require('os');
+const { runCommand } = require('./commands');
 
 // EdgeNodeID는 환경변수 또는 커맨드라인 인자로 받음
 const edgeNodeID = process.env.EDGE_NODE_ID || process.argv[2] || 'default';
 const publicNodeUrl = process.env.PUBLIC_NODE_URL || 'http://localhost:3001';
+const nodeToken = process.env.EDGECTRL_NODE_TOKEN;
+
+if (!nodeToken) {
+  console.error('EDGECTRL_NODE_TOKEN is required (same value as the server)');
+  process.exit(1);
+}
 
 console.log(`[${edgeNodeID}] EdgeNode starting...`);
 console.log(`[${edgeNodeID}] Connecting to PublicNode: ${publicNodeUrl}`);
@@ -19,69 +24,6 @@ const reconnectPhases = [
   { interval: 10000, maxAttempts: 5 },  // 10초 주기 5번
   { interval: 30000, maxAttempts: 5 }   // 30초 주기 5번
 ];
-
-/**
- * Hello 명령어 처리
- */
-function handleHello(data) {
-  const message = data?.message || `Hello from ${edgeNodeID}!`;
-  console.log(`[${edgeNodeID}] Hello: ${message}`);
-  
-  // 플랫폼별 알림 표시
-  const platform = os.platform();
-  if (platform === 'darwin') {
-    exec(`osascript -e 'display dialog "${message}" buttons {"OK"} default button 1 with title "EdgeNode ${edgeNodeID}"'`);
-  } else if (platform === 'win32') {
-    exec(`msg * "${message}"`);
-  } else {
-    console.log(`[${edgeNodeID}] ${message}`);
-  }
-  
-  return {
-    message: message,
-    status: 'success',
-    edgeNodeID: edgeNodeID
-  };
-}
-
-/**
- * Google 명령어 처리 - 기본 브라우저를 실행하고 google.com으로 이동
- */
-function handleGoogle(data) {
-  return new Promise((resolve) => {
-    console.log(`[${edgeNodeID}] Opening Google in default browser...`);
-    
-    const platform = os.platform();
-    let command;
-    
-    if (platform === 'darwin') {
-      command = 'open https://www.google.com';
-    } else if (platform === 'win32') {
-      command = 'start https://www.google.com';
-    } else {
-      // Linux
-      command = 'xdg-open https://www.google.com';
-    }
-    
-    exec(command, (error, stdout, stderr) => {
-      if (error) {
-        console.error(`[${edgeNodeID}] Error opening browser:`, error.message);
-        resolve({
-          message: `Failed to open browser: ${error.message}`,
-          status: 'error',
-          edgeNodeID: edgeNodeID
-        });
-        return;
-      }
-      console.log(`[${edgeNodeID}] Browser opened successfully`);
-      resolve({
-        message: 'Google opened in default browser',
-        status: 'success',
-        edgeNodeID: edgeNodeID
-      });
-    });
-  });
-}
 
 /**
  * PublicNode 상태 확인
@@ -151,6 +93,7 @@ function connect() {
   }
   
   currentSocket = io(publicNodeUrl, {
+    auth: { token: nodeToken },
     reconnection: false, // 수동 재연결 관리
     timeout: 20000,
     transports: ['websocket', 'polling']
@@ -193,20 +136,7 @@ function connect() {
     
     let result;
     try {
-      switch (command) {
-        case 'hello':
-          result = handleHello(data);
-          break;
-        case 'google':
-          result = await handleGoogle(data);
-          break;
-        default:
-          result = {
-            message: `Unknown command: ${command}`,
-            status: 'error',
-            edgeNodeID: edgeNodeID
-          };
-      }
+      result = await runCommand(edgeNodeID, command, data);
     } catch (error) {
       console.error(`[${edgeNodeID}] Command processing error:`, error.message);
       result = {

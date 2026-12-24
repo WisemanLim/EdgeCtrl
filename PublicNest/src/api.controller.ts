@@ -5,7 +5,9 @@ import {
   HttpStatus,
   HttpException,
   Logger,
+  UseGuards,
 } from '@nestjs/common';
+import { ApiTokenGuard } from './auth';
 import { EventsGateway } from './events.gateway';
 import { HistoryService } from './history.service';
 import { CommandResponse } from './interfaces/socket.interface';
@@ -47,6 +49,7 @@ interface ApiAllResponseDto {
 }
 
 @Controller()
+@UseGuards(ApiTokenGuard)
 export class ApiController {
   private readonly logger = new Logger(ApiController.name);
 

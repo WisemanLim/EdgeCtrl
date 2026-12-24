@@ -1,9 +1,11 @@
-import { Controller, Get, Logger } from '@nestjs/common';
+import { Controller, Get, Logger, UseGuards } from '@nestjs/common';
+import { ApiTokenGuard } from './auth';
 import { EventsGateway } from './events.gateway';
 import { HistoryService } from './history.service';
 import { ServerStatus, EdgeNodeStatus } from './interfaces/socket.interface';
 
 @Controller('status')
+@UseGuards(ApiTokenGuard) // 명령 히스토리가 포함됨
 export class StatusController {
   private readonly logger = new Logger(StatusController.name);
 

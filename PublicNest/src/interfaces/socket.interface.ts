@@ -37,7 +37,7 @@ export interface EdgeNodeStatus {
   edgeNodeID: string;
   socketId: string;
   connected: boolean;
-  connectedAt?: number;
+  connectedAt?: string;
 }
 
 export interface ServerStatus {

@@ -154,6 +154,19 @@ EdgeCtrl/
 - Docker 및 Docker Compose (Docker 사용 시)
 - npm 또는 yarn
 
+### 인증 토큰 설정 (필수)
+
+HTTP API와 EdgeNode 연결은 서로 다른 공유 토큰으로 인증합니다. 기본값은 없으며, 설정하지 않으면 서버와 EdgeNode가 기동하지 않습니다.
+
+```bash
+export EDGECTRL_API_TOKEN=$(openssl rand -hex 32)    # 서버, API 호출자
+export EDGECTRL_NODE_TOKEN=$(openssl rand -hex 32)   # 서버, 모든 EdgeNode
+```
+
+Docker Compose는 위 환경 변수 또는 `.env` 파일(커밋 금지)에서 값을 읽습니다. 아래 `curl` 예시는 `EDGECTRL_API_TOKEN`이 설정된 셸을 기준으로 합니다.
+
+> ⚠️ 통신은 평문 HTTP/WS이므로 토큰이 네트워크에 노출될 수 있습니다. 신뢰할 수 있는 네트워크 밖에서는 TLS 리버스 프록시 뒤에서 사용하세요. `EDGECTRL_NODE_TOKEN`은 모든 EdgeNode가 공유하므로, 토큰을 가진 노드는 다른 `EDGE_NODE_ID`로도 등록할 수 있습니다.
+
 ### 로컬 실행
 
 #### 1. PublicNode 실행
@@ -259,6 +272,7 @@ PUBLIC_NODE_URL=http://publicnode:3001 EDGE_NODE_ID=node1 \
 
 # 또는 .env 파일 사용
 # .env 파일에 다음 내용 추가:
+# EDGECTRL_NODE_TOKEN=<서버와 같은 값>
 # EDGE_NODE_ID=node1
 # PUBLIC_NODE_URL=http://publicnode:3001  # 동일 머신
 # 또는
@@ -309,6 +323,7 @@ docker-compose -f docker-compose-edge.yml run -d \
 
 #### EdgeNode
 
+- `EDGECTRL_NODE_TOKEN`: 서버와 같은 값의 연결 토큰 (필수)
 - `EDGE_NODE_ID`: EdgeNode 식별자 (기본값: 'node1', Docker에서는 환경변수로 설정)
 - `PUBLIC_NODE_URL`: PublicNode 서버 URL (기본값: 'http://localhost:3001', Docker에서는 환경변수로 설정)
   - 동일 머신에서 Docker로 실행 시: `http://publicnode:3001` 또는 `http://host.docker.internal:3001`
@@ -317,11 +332,14 @@ docker-compose -f docker-compose-edge.yml run -d \
 
 #### PublicNode
 
+- `EDGECTRL_API_TOKEN`: HTTP API(`/api`, `/api/all`, `/status/`) 토큰 (필수, 16자 이상)
+- `EDGECTRL_NODE_TOKEN`: EdgeNode 연결 토큰 (필수, 16자 이상)
 - `PORT`: 서버 포트 (기본값: 3001)
 - `NODE_ENV`: 실행 환경 (production/development)
 
 #### PublicNest
 
+- `EDGECTRL_API_TOKEN`, `EDGECTRL_NODE_TOKEN`: PublicNode와 동일 (필수)
 - `PORT`: 서버 포트 (기본값: 3002)
 - `NODE_ENV`: 실행 환경 (production/development)
 
@@ -477,7 +495,7 @@ PUBLIC_NODE_URL=http://192.168.1.100:3001 EDGE_NODE_ID=node1 \
 1. **네트워크 연결 확인**:
    ```bash
    # EdgeNode 머신에서 PublicNode 접근 테스트
-   curl http://192.168.1.100:3001/status/
+   curl http://192.168.1.100:3001/status/ -H "Authorization: Bearer $EDGECTRL_API_TOKEN"
    ```
 
 2. **포트 포워딩 확인**:
@@ -520,6 +538,8 @@ PUBLIC_NODE_URL=http://192.168.1.100:3001 EDGE_NODE_ID=node1 \
 ### PublicNode / PublicNest HTTP API
 
 PublicNode(포트 3001)와 PublicNest(포트 3002)는 동일한 API 인터페이스를 제공합니다. 아래 예시는 PublicNode를 기준으로 작성되었으며, PublicNest를 사용할 경우 포트만 3002로 변경하면 됩니다.
+
+**인증**: 모든 `/api`, `/status/` 요청에 `Authorization: Bearer <EDGECTRL_API_TOKEN>` 헤더가 필요합니다. 없거나 틀리면 `401`을 반환합니다.
 
 #### 1. 특정 EdgeNode에 명령 전달
 
@@ -631,6 +651,8 @@ PublicNode(포트 3001)와 PublicNest(포트 3002)는 동일한 API 인터페이
 
 ### 지원하는 명령어
 
+EdgeNode는 `EdgeNode/commands.js`에 등록된 명령만 실행하며, 전달받은 값은 셸을 거치지 않습니다. 명령을 추가할 때도 `exec` 대신 `execFile`과 인자 배열을 사용하세요.
+
 #### 1. hello
 
 Hello 메시지를 표시합니다.
@@ -650,6 +672,7 @@ Hello 메시지를 표시합니다.
 - macOS: `osascript`를 사용하여 다이얼로그 표시
 - Windows: `msg` 명령어로 메시지 표시
 - Linux: 콘솔에 메시지 출력
+- `message`는 문자열만 허용되며 최대 500자입니다.
 
 **사용 사례**:
 
@@ -673,6 +696,7 @@ Hello 메시지를 표시합니다.
 ```bash
 # 모든 EdgeNode에 알림 전송
 curl -X POST http://localhost:3001/api/all \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "method": "hello",
@@ -683,6 +707,7 @@ curl -X POST http://localhost:3001/api/all \
 
 # 특정 EdgeNode에 개인화된 메시지 전송
 curl -X POST http://localhost:3001/api \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "edgeNodeID": "node1",
@@ -737,6 +762,7 @@ curl -X POST http://localhost:3001/api \
 ```bash
 # 특정 EdgeNode에서 Google 열기
 curl -X POST http://localhost:3001/api \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "edgeNodeID": "node1",
@@ -746,6 +772,7 @@ curl -X POST http://localhost:3001/api \
 
 # 모든 EdgeNode에서 동시에 Google 열기 (회의 링크 공유 등)
 curl -X POST http://localhost:3001/api/all \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "method": "google",
@@ -754,7 +781,7 @@ curl -X POST http://localhost:3001/api/all \
 
 # 스케줄러와 함께 사용 (cron 등)
 # 매일 오전 9시에 모든 EdgeNode에서 대시보드 열기
-# 0 9 * * * curl -X POST http://localhost:3001/api/all -H "Content-Type: application/json" -d '{"method":"google","data":{}}'
+# 0 9 * * * curl -X POST http://localhost:3001/api/all -H "Authorization: Bearer $EDGECTRL_API_TOKEN" -H "Content-Type: application/json" -d '{"method":"google","data":{}}'
 ```
 
 **확장 가능성**:
@@ -768,6 +795,7 @@ curl -X POST http://localhost:3001/api/all \
 **PublicNode 사용 (포트 3001)**:
 ```bash
 curl -X POST http://localhost:3001/api \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "edgeNodeID": "node1",
@@ -781,6 +809,7 @@ curl -X POST http://localhost:3001/api \
 **PublicNest 사용 (포트 3002)**:
 ```bash
 curl -X POST http://localhost:3002/api \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "edgeNodeID": "node1",
@@ -796,6 +825,7 @@ curl -X POST http://localhost:3002/api \
 **PublicNode 사용**:
 ```bash
 curl -X POST http://localhost:3001/api \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "edgeNodeID": "node1",
@@ -807,6 +837,7 @@ curl -X POST http://localhost:3001/api \
 **PublicNest 사용**:
 ```bash
 curl -X POST http://localhost:3002/api \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "edgeNodeID": "node1",
@@ -820,6 +851,7 @@ curl -X POST http://localhost:3002/api \
 **PublicNode 사용**:
 ```bash
 curl -X POST http://localhost:3001/api/all \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "method": "hello",
@@ -832,6 +864,7 @@ curl -X POST http://localhost:3001/api/all \
 **PublicNest 사용**:
 ```bash
 curl -X POST http://localhost:3002/api/all \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "method": "hello",
@@ -845,12 +878,12 @@ curl -X POST http://localhost:3002/api/all \
 
 **PublicNode 사용**:
 ```bash
-curl http://localhost:3001/status/
+curl http://localhost:3001/status/ -H "Authorization: Bearer $EDGECTRL_API_TOKEN"
 ```
 
 **PublicNest 사용**:
 ```bash
-curl http://localhost:3002/status/
+curl http://localhost:3002/status/ -H "Authorization: Bearer $EDGECTRL_API_TOKEN"
 ```
 
 ### 5. JSON 형식으로 예쁘게 출력
@@ -858,6 +891,7 @@ curl http://localhost:3002/status/
 **PublicNode 사용**:
 ```bash
 curl -X POST http://localhost:3001/api \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "edgeNodeID": "node1",
@@ -871,6 +905,7 @@ curl -X POST http://localhost:3001/api \
 **PublicNest 사용**:
 ```bash
 curl -X POST http://localhost:3002/api \
+  -H "Authorization: Bearer $EDGECTRL_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "edgeNodeID": "node1",
@@ -899,13 +934,13 @@ EdgeNode는 PublicNode와의 연결이 끊어지면 다음 순서로 재연결�
 1. PublicNode 또는 PublicNest가 실행 중인지 확인:
    ```bash
    # PublicNode 확인
-   curl http://localhost:3001/status/
+   curl http://localhost:3001/status/ -H "Authorization: Bearer $EDGECTRL_API_TOKEN"
    
    # PublicNest 확인
-   curl http://localhost:3002/status/
+   curl http://localhost:3002/status/ -H "Authorization: Bearer $EDGECTRL_API_TOKEN"
    ```
 
-2. EdgeNode 로그 확인:
+2. EdgeNode 로그 확인 (`Connection error: Unauthorized`이면 `EDGECTRL_NODE_TOKEN`이 서버와 다른 것입니다):
    ```bash
    docker-compose -f docker-compose-edge.yml logs edgenode
    ```
@@ -923,10 +958,10 @@ EdgeNode는 PublicNode와의 연결이 끊어지면 다음 순서로 재연결�
 1. EdgeNode가 등록되었는지 확인:
    ```bash
    # PublicNode 사용 시
-   curl http://localhost:3001/status/
+   curl http://localhost:3001/status/ -H "Authorization: Bearer $EDGECTRL_API_TOKEN"
    
    # PublicNest 사용 시
-   curl http://localhost:3002/status/
+   curl http://localhost:3002/status/ -H "Authorization: Bearer $EDGECTRL_API_TOKEN"
    ```
 
 2. EdgeNodeID가 올바른지 확인:

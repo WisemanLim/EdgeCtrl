@@ -8,6 +8,7 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
+import { requireNodeToken, requireToken } from './auth';
 import { RegisterData, RegisterResponse, CommandResponse } from './interfaces/socket.interface';
 
 @WebSocketGateway({
@@ -30,6 +31,8 @@ export class EventsGateway
   private edgeNodeMap = new Map<string, Socket>();
 
   afterInit(server: Server) {
+    // EdgeNode 인증 (토큰이 없으면 연결 자체를 거부)
+    server.use(requireNodeToken(requireToken('EDGECTRL_NODE_TOKEN')));
     this.logger.log('WebSocket Gateway initialized');
   }
 
